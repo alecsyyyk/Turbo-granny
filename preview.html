@@ -1,0 +1,456 @@
+<meta charset="utf-8">
+<title>Turbo Granny Pixel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+  /* Layout: toolbar, a mock desktop strip with the pet at real size,
+     then the sprite sheet card (big canvas | frames + legend). */
+  :root {
+    --bg: #eef1f6;
+    --surface: #ffffff;
+    --fg: #1b2030;
+    --muted: #5b6377;
+    --line: #d5dbe6;
+    --accent: #c22a35;
+    --accent-fg: #ffffff;
+    --accent-soft: #fbe6e8;
+    --checker-a: #f4f6fa;
+    --checker-b: #e7ebf2;
+    --gridline: rgba(27, 32, 48, 0.14);
+    --wall-1: #8db6c2;
+    --wall-2: #82acb9;
+    --window: #fbfcfe;
+    --window-bar: #e4e8ef;
+    --window-text: #39404f;
+    --taskbar: #1d2230;
+    --taskbar-fg: #d9deea;
+
+    --font-display: "Pixelify Sans", "Courier New", monospace;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #11141c; --surface: #1a1f2b; --fg: #e7eaf2; --muted: #9aa3b8; --line: #2c3343;
+      --accent: #ff7a83; --accent-fg: #1a0b0d; --accent-soft: #3a2026;
+      --checker-a: #222838; --checker-b: #1c2130; --gridline: rgba(231, 234, 242, 0.12);
+      --wall-1: #2d4b56; --wall-2: #28434d; --window: #232937; --window-bar: #2d3445; --window-text: #c9cfdc;
+      --taskbar: #0a0c12; --taskbar-fg: #c3c9d6;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #11141c; --surface: #1a1f2b; --fg: #e7eaf2; --muted: #9aa3b8; --line: #2c3343;
+    --accent: #ff7a83; --accent-fg: #1a0b0d; --accent-soft: #3a2026;
+    --checker-a: #222838; --checker-b: #1c2130; --gridline: rgba(231, 234, 242, 0.12);
+    --wall-1: #2d4b56; --wall-2: #28434d; --window: #232937; --window-bar: #2d3445; --window-text: #c9cfdc;
+    --taskbar: #0a0c12; --taskbar-fg: #c3c9d6;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 32px 48px;
+    display: grid;
+    gap: 32px;
+  }
+
+  header { display: grid; gap: 10px; max-width: 68ch; }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  h1, h2 { font-family: var(--font-display); font-weight: 700; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.05; }
+  h2 { font-size: 22px; }
+  p { margin: 0; }
+  .lede { color: var(--muted); font-size: 16px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  .btn {
+    font: 500 14px/1 var(--font-body);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--fg);
+    padding: 9px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn:focus-visible, .thumb:focus-visible, .check input:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+  .check { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .seg { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+
+  /* desktop scene */
+  .scene-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; justify-content: space-between; }
+  .scene-head .note { color: var(--muted); font-size: 14px; max-width: 60ch; }
+  .desktop {
+    position: relative;
+    height: 320px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: repeating-linear-gradient(135deg, var(--wall-1) 0 22px, var(--wall-2) 22px 44px);
+  }
+  .win {
+    position: absolute;
+    left: 28px; top: 26px;
+    width: 300px; max-width: calc(100% - 56px);
+    background: var(--window);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+  }
+  .win-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--window-bar);
+    padding: 6px 10px;
+    font: 500 12px/1 var(--font-body);
+    color: var(--window-text);
+  }
+  .win-dots { display: flex; gap: 6px; }
+  .win-dots i { width: 10px; height: 10px; border-radius: 2px; background: var(--line); display: block; }
+  .win-body { padding: 12px 14px; font: 12px/1.6 var(--font-mono); color: var(--window-text); }
+  .pets-row {
+    position: absolute;
+    left: 0; right: 0; bottom: 44px;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-end;
+    gap: 28px;
+    padding-inline: 48px;
+  }
+  .pets-row canvas { display: block; image-rendering: pixelated; }
+  .taskbar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 44px;
+    background: var(--taskbar);
+    display: flex; align-items: center; justify-content: space-between;
+    padding-inline: 14px;
+    color: var(--taskbar-fg);
+    font: 500 12px/1 var(--font-mono);
+  }
+  .taskbar .apps { display: flex; gap: 8px; }
+  .taskbar .apps i { width: 24px; height: 24px; border-radius: 5px; background: var(--taskbar-fg); opacity: 0.22; display: block; }
+  .taskbar .apps i:first-child { opacity: 0.5; }
+
+  /* sprite card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    display: grid;
+    gap: 24px;
+    grid-template-columns: minmax(0, 384px) minmax(0, 1fr);
+    align-items: start;
+  }
+  .side { display: grid; gap: 22px; min-width: 0; }
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    max-width: 100%;
+    background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / calc(200% / var(--px)) calc(200% / var(--px));
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .stage canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+  .stage::after {
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(to right, var(--gridline) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--gridline) 1px, transparent 1px);
+    background-size: calc(100% / var(--px)) calc(100% / var(--px));
+    opacity: 0;
+  }
+  .show-grid .stage::after { opacity: 1; }
+
+  .label {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .thumb {
+    display: grid; gap: 4px; justify-items: center;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 6px 6px 5px;
+    cursor: pointer;
+    color: var(--muted);
+    font: 500 11px/1 var(--font-mono);
+  }
+  .thumb canvas {
+    width: 72px; height: 72px; display: block; image-rendering: pixelated;
+    background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 6px 6px;
+    border-radius: 4px;
+  }
+  .thumb.now { border-color: var(--accent); color: var(--fg); }
+  .thumb[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--fg); }
+  .meta { font: 12px/1.4 var(--font-mono); color: var(--muted); }
+
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; }
+  .key { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+  .key b {
+    font: 500 13px/1 var(--font-mono);
+    width: 24px; height: 24px; border-radius: 4px; flex: none;
+    display: inline-grid; place-items: center;
+    border: 1px solid var(--line);
+  }
+  code { font-family: var(--font-mono); font-size: 0.92em; background: var(--accent-soft); padding: 1px 5px; border-radius: 4px; }
+  .muted { color: var(--muted); }
+
+  @media (max-width: 720px) {
+    .card { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .win { display: none; }
+    .pets-row { justify-content: center; padding-inline: 12px; }
+  }
+</style>
+
+<div class="wrap" id="app">
+  <header>
+    <span class="eyebrow">Desktop Pet · pasul 1: aspectul</span>
+    <h1>Turbo Granny, în pixeli</h1>
+    <p class="lede">Prima schiță, desenată după pozele de referință pe o grilă de 48 × 48.
+      Deocamdată stă în picioare și are o animație de repaus: respiră, clipește și din când în când se uită chiorâș.</p>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn" id="play" type="button" aria-pressed="true">Pauză</button>
+    <label class="check"><input type="checkbox" id="grid"> Arată grila de pixeli</label>
+  </div>
+
+  <section style="display:grid; gap:14px">
+    <div class="scene-head">
+      <div style="display:grid; gap:6px">
+        <h2>Pe desktop, la mărime reală</h2>
+        <p class="note" id="scale-note"></p>
+      </div>
+      <div class="seg" role="group" aria-label="Mărimea pe ecran" id="scales"></div>
+    </div>
+    <div class="desktop" aria-label="Desktop simulat cu animăluțul pe bara de activități">
+      <div class="win" aria-hidden="true">
+        <div class="win-bar"><span>notite.txt</span><span class="win-dots"><i></i><i></i><i></i></span></div>
+        <div class="win-body">de făcut:<br>- desenat Turbo Granny ✓<br>- mers + turbo<br>- fereastră transparentă</div>
+      </div>
+      <div class="pets-row" id="desk"></div>
+      <div class="taskbar" aria-hidden="true">
+        <span class="apps"><i></i><i></i><i></i><i></i></span>
+        <span id="clock">14:32</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="cards" style="display:grid; gap:20px"></section>
+</div>
+
+<script src="sprites/sprites.js"></script>
+<script>
+(() => {
+  const S = window.PET_SPRITES;
+  const ORDER = Object.keys(S).filter(k => S[k].palettes);   // doar personajele (fără minge)
+  const FRAME_INFO = {
+    stand: 'stă în picioare', breathe: 'respiră (capul coboară 1 px)', blink: 'clipește', grumpy: 'privire chiorâșă',
+  };
+  const KEYS = [
+    ['o', 'contur'], ['b', 'blană albă'], ['s', 'umbră'], ['m', 'mustăți, riduri'],
+    ['r', 'interiorul urechilor'], ['d', 'pata de pe cap, zgarda'], ['g', 'zgarda verde'],
+    ['y', 'clopoțel, monedă'], ['e', 'pupile'], ['w', 'albul ochilor'],
+  ];
+  const SCALES = [1, 2, 3];
+
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing = !reduceMotion;
+  let deskScale = 2;
+
+  const app = document.getElementById('app');
+  const cardsEl = document.getElementById('cards');
+  const deskEl = document.getElementById('desk');
+  const playBtn = document.getElementById('play');
+  const gridBox = document.getElementById('grid');
+
+  const state = {};
+  for (const k of ORDER) state[k] = { palette: Object.keys(S[k].palettes)[0], step: 0, t: 0, pinned: null, drawn: '' };
+
+  function draw(canvas, grid, pal) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let y = 0; y < grid.length; y++) {
+      const row = grid[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch === '.' || !pal[ch]) continue;
+        ctx.fillStyle = pal[ch];
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  function makeCanvas(size) { const c = document.createElement('canvas'); c.width = size; c.height = size; return c; }
+  function el(tag, attrs = {}, kids = []) {
+    const e = document.createElement(tag);
+    for (const [a, v] of Object.entries(attrs)) {
+      if (a === 'text') e.textContent = v; else if (a === 'class') e.className = v; else e.setAttribute(a, v);
+    }
+    for (const kid of kids) e.append(kid);
+    return e;
+  }
+
+  const ui = {};
+  for (const k of ORDER) {
+    const pet = S[k], size = pet.size, seq = pet.animations.idle;
+    const big = makeCanvas(size);
+    big.setAttribute('role', 'img');
+    big.setAttribute('aria-label', pet.label + ', animația de repaus');
+    const stage = el('div', { class: 'stage' }, [big]);
+    stage.style.setProperty('--px', size);
+
+    const thumbs = el('div', { class: 'thumbs', role: 'group', 'aria-label': 'Cadre pentru ' + pet.label });
+    const thumbEls = {};
+    for (const fname of Object.keys(pet.frames)) {
+      const c = makeCanvas(size);
+      const btn = el('button', {
+        class: 'thumb', type: 'button', id: `frame-${k}-${fname}`, 'aria-pressed': 'false',
+        title: `${fname}: ${FRAME_INFO[fname] || ''}. Apasă ca să îngheți animația pe acest cadru.`,
+      }, [c, fname]);
+      btn.addEventListener('click', () => {
+        state[k].pinned = state[k].pinned === fname ? null : fname;
+        for (const [n, t] of Object.entries(thumbEls)) t.btn.setAttribute('aria-pressed', String(state[k].pinned === n));
+      });
+      thumbEls[fname] = { btn, canvas: c };
+      thumbs.append(btn);
+    }
+
+    const keys = el('div', { class: 'keys' });
+    const pal = pet.palettes[state[k].palette];
+    for (const [ch, name] of KEYS) {
+      if (!pal[ch]) continue;
+      const b = el('b', { text: ch });
+      b.style.background = pal[ch];
+      b.style.color = ['o', 'e', 'd', 'g', 'm'].includes(ch) ? '#ffffff' : '#1b2030';
+      keys.append(el('span', { class: 'key' }, [b, name]));
+    }
+
+    const total = seq.reduce((a, [, ms]) => a + ms, 0);
+    const card = el('article', { class: 'card' }, [
+      stage,
+      el('div', { class: 'side' }, [
+        el('div', {}, [
+          el('div', { class: 'label', text: 'Cadre' }), thumbs,
+          el('p', { class: 'meta', style: 'margin-top:8px', text: `${Object.keys(pet.frames).length} cadre · ${size}×${size} px · bucla de repaus durează ${(total / 1000).toFixed(1)} s. Apasă pe un cadru ca să îl îngheți.` }),
+        ]),
+        el('div', {}, [el('div', { class: 'label', text: 'Litere și culori' }), keys]),
+        el('p', { class: 'muted' }, [
+          'Fiecare cadru e o listă de rânduri de litere în ', el('code', { text: 'desktop-pet/sprites/sprites.js' }),
+          '. O literă e un pixel, iar punctul e transparent.',
+        ]),
+      ]),
+    ]);
+    cardsEl.append(card);
+
+    const desk = makeCanvas(size);
+    desk.setAttribute('role', 'img');
+    desk.setAttribute('aria-label', pet.label + ' pe desktop');
+    deskEl.append(desk);
+
+    ui[k] = { big, desk, thumbEls };
+    for (const [fname, t] of Object.entries(thumbEls)) draw(t.canvas, pet.frames[fname], pal);
+  }
+
+  function currentFrame(k) { const st = state[k]; return st.pinned || S[k].animations.idle[st.step][0]; }
+
+  function render() {
+    for (const k of ORDER) {
+      const st = state[k], pet = S[k], fname = currentFrame(k), key = fname + '|' + st.palette;
+      if (key === st.drawn) continue;
+      st.drawn = key;
+      const pal = pet.palettes[st.palette];
+      draw(ui[k].big, pet.frames[fname], pal);
+      draw(ui[k].desk, pet.frames[fname], pal);
+      for (const [n, t] of Object.entries(ui[k].thumbEls)) t.btn.classList.toggle('now', n === fname);
+    }
+  }
+
+  let last = performance.now();
+  function tick(now) {
+    const dt = Math.min(now - last, 250);
+    last = now;
+    if (playing) {
+      for (const k of ORDER) {
+        const st = state[k];
+        if (st.pinned) continue;
+        const seq = S[k].animations.idle;
+        st.t += dt;
+        while (st.t >= seq[st.step][1]) { st.t -= seq[st.step][1]; st.step = (st.step + 1) % seq.length; }
+      }
+    }
+    render();
+    requestAnimationFrame(tick);
+  }
+
+  const scalesEl = document.getElementById('scales');
+  const scaleNote = document.getElementById('scale-note');
+  const size0 = S[ORDER[0]].size;
+  const scaleBtns = SCALES.map(s => {
+    const b = el('button', { class: 'btn', type: 'button', id: 'scale-' + s, 'aria-pressed': 'false', text: `${s}× · ${size0 * s} px` });
+    b.addEventListener('click', () => setScale(s));
+    scalesEl.append(b);
+    return b;
+  });
+  function setScale(s) {
+    deskScale = s;
+    scaleBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(SCALES[i] === s)));
+    for (const k of ORDER) {
+      const px = S[k].size * s;
+      ui[k].desk.style.width = px + 'px';
+      ui[k].desk.style.height = px + 'px';
+    }
+    scaleNote.textContent = `La ${s}× fiecare pixel din desen devine un pătrat de ${s} × ${s} pe ecran, deci animăluțul are ${size0 * s} × ${size0 * s} px.`;
+  }
+
+  playBtn.addEventListener('click', () => {
+    playing = !playing;
+    playBtn.textContent = playing ? 'Pauză' : 'Pornește';
+    playBtn.setAttribute('aria-pressed', String(playing));
+  });
+  playBtn.textContent = playing ? 'Pauză' : 'Pornește';
+  playBtn.setAttribute('aria-pressed', String(playing));
+  gridBox.addEventListener('change', () => app.classList.toggle('show-grid', gridBox.checked));
+
+  const clock = document.getElementById('clock');
+  const fmt = () => new Date().toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+  clock.textContent = fmt();
+  setInterval(() => { clock.textContent = fmt(); }, 30000);
+
+  setScale(deskScale);
+  render();
+  requestAnimationFrame(tick);
+})();
+</script>
